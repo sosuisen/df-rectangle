@@ -24,7 +24,7 @@ pub struct Rectangle {
     corner_rounding: f64,
     #[field(label = "枠線の種類", default = BorderStyle::None)]
     border_style: BorderStyle,
-    #[field(label = "枠線の太さ", min = 0.5, max = 6553.6, default = 2.0)]
+    #[field(label = "枠線の太さ", min = 0.5, max = 10000.0, default = 2.0)]
     border_width: f64,
     #[field(label = "太さのゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
     width_wobble: f64,
@@ -387,9 +387,9 @@ mod tests {
         assert!(in_frame(&wide, 1000., 1000.).contains("698.000 302.000"));
     }
 
-    // 最大の太さは、最大の枠の短い辺の4割である。
+    // 最大の枠でも、枠線は短い辺の4割まで太くできる。
     #[test]
-    fn largest_width_is_two_fifths_of_the_largest_frame() {
+    fn border_can_reach_two_fifths_of_the_largest_frame() {
         let wide = |border_width| {
             let rectangle = Rectangle {
                 border_width,
@@ -398,7 +398,7 @@ mod tests {
             in_frame(&rectangle, 16384., 16384.)
         };
 
-        assert_eq!(wide(6553.6), wide(6554.));
+        assert_eq!(wide(6553.6), wide(10000.));
         assert_ne!(wide(6553.), wide(6553.6));
     }
 
@@ -444,7 +444,7 @@ mod tests {
             (123.45, 67.89),
         ] {
             for border_style in BORDER_STYLES {
-                for border_width in [0.5, 40., 6553.6] {
+                for border_width in [0.5, 40., 10000.] {
                     for corner_rounding in [0., 0.5, 1.] {
                         for wobble in [0., 1.] {
                             let rectangle = Rectangle {
