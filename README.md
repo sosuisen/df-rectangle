@@ -1,242 +1,57 @@
-# Drawing function template
+# Rectangle
 
 [日本語](README.ja.md)
 
-A template for a **drawing function** of [sss-zine](https://github.com/sosuisen/sss-zine).
-A drawing function is a plugin. It takes a few values from the user and returns a figure as SVG.
-You write it in Rust. The plugin file is a WebAssembly file.
+A **drawing function** for [sss-zine](https://github.com/sosuisen/sss-zine).
+It draws one rectangle. You choose the border, the fill and how round the corners are. The shape and the border can wobble, like a drawing by hand.
 
-The template has one sample: a star. Change it into your own drawing function.
+The name in the menu of the app is 「矩形」. The labels are in Japanese.
 
-## What you need
+## Fields
 
-- [Rust](https://rustup.rs/), installed with rustup. rustup installs the right version and the WebAssembly target by itself when you first run cargo here.
-- Git.
-- On Windows: the C++ build tools of Visual Studio. The installer of Rust tells you how to get them.
-- On Linux, for the preview: the libraries that Skia needs. On Ubuntu:
+| Label | Field | Range | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| 角丸 | `corner_rounding` | 0 to 1 | 0 | How round the corners are. With 0, the corners are sharp. With 1, the short sides become half circles. In a square frame, the figure is a circle. |
+| 枠線の種類 | `border_style` | `None`, `Solid`, `Dashed`, `Dotted`, `Double` | `None` | The kind of the border. |
+| 枠線の太さ | `border_width` | 0.5 to 40 | 2 | The largest width of the border, in pixels of the sheet. It is never more than 40% of the short side of the frame. |
+| 太さのゆらぎ | `width_wobble` | 0 to 1 | 0 | How much thinner the border can become. With 0, the width does not change. With 1, the thinnest part is 20% of the width. |
+| 枠線の色 | `border_color` | a color | `000000ff` | The color and the opacity of the border. |
+| 塗り | `fill_style` | `None`, `Solid` | `Solid` | Whether the rectangle has a fill. |
+| 塗りの色 | `fill_color` | a color | `ffcc00ff` | The color and the opacity of the fill. |
+| 輪郭のゆらぎ | `wobble` | 0 to 1 | 0 | How much the sides bend. With 0, they are straight. |
+| シード | `seed` | a whole number | a random number | The same seed gives the same wobble. |
 
-  ```
-  sudo apt-get install libfontconfig1-dev libfreetype-dev libegl-dev libgl-dev libgles-dev libwayland-dev
-  ```
+- The border and the fill cannot both be `None`. The app then shows an error.
+- A `Double` border has two lines. Each line has the width of the border, and the gap has the same width. When the width is more than about a sixth of the short side of the frame, the inner line turns inside out. A wobble makes this start earlier. This is a part of the look.
+- A `Dashed` or a `Dotted` border always has a dash or a dot at each corner.
 
-## Start
+## The size of the frame
 
-1. Clone the template into a folder with the name of your drawing function. Write that name in place of `<name>`.
+The figure is drawn again for the size of its frame.
 
-   ```
-   git clone https://github.com/sosuisen/drawing-function-template.git <name>
-   cd <name>
-   ```
+- **A wide or a tall frame:** The sides get longer. The round corners stay parts of a circle. Their radius comes from the short side.
+- **A large frame:** The border keeps its width. A dashed or a dotted border gets more dashes or dots. There are at most about 4,000 of them. In a larger frame, they are farther apart, and the dashes are longer.
+- **A small frame:** The border becomes thinner when it is more than 40% of the short side.
+- **The wobble:** The sides bend by at most 10% of the short side. The number of waves around the figure is the same in every frame.
 
-   Then give the template the remote name `template`.
+A new figure starts with a frame of 100×100. While you drag a handle, the app stretches the figure. It is drawn again when you let go.
 
-   ```
-   git remote rename origin template
-   ```
+## Build and install
 
-   On GitHub, make a new empty repository for your drawing function. Do not add a README, a `.gitignore` or a license there: the repository must have no commits.
-   Then push to it. Write its URL in place of `<url>`.
-
-   ```
-   git remote add origin <url>
-   git push -u origin main
-   ```
-
-   Do not start with the **Use this template** button of GitHub, and do not fork.
-   A repository made with the button shares no history with the template. Then the first merge of an update of the template gives a conflict in every file that differs.
-   One account can fork a repository only once, so a fork gives you only one drawing function.
-   A clone keeps the history. "Taking in updates of the template" tells how to get the later changes.
-
-2. Open the preview of the sample.
-
-   ```
-   cargo preview
-   ```
-
-   A window opens. The fields are on the right, and the picture is on the left.
-   When you change a value, the picture is drawn again.
-   Beside the label of a number, you see its range.
-   The line around the picture is its frame. Press "Stretch to the window" and change the shape of the window.
-   With "Keep the ratio", the preview passes no frame size to your drawing function. With "Stretch to the window", it passes the size of the drawing area as the frame size.
-   The outline of the sample star keeps its width when the frame changes.
-
-3. Change `src/lib.rs` into your own drawing function. Close the preview and run `cargo preview` again to see it.
-4. In `Cargo.toml`, change the `[package]` part: the name, the version, the authors and the license.
-5. Build the plugin file.
-
-   ```
-   cargo wasm
-   ```
-
-   It builds `dist/<name>.wasm` and checks it in the same way as the app runs it.
-   It also draws the default values in four frame sizes: 1×1, 16384×1, 1×16384 and 16384×16384. It fails when one of them fails.
-   When a check fails, it tells you which one, and it writes no file.
-   The first run takes a few minutes.
-
-6. Copy the plugin file into the plugin folder of sss-zine.
-   There are two ways.
-
-   To copy it from the preview window, press **Export** at the top of the right column.
-   The preview runs `cargo wasm` and copies the file into `.sss-zine/drawing-functions` in your home folder.
-   Write a subfolder in the entry at the left of the button to copy the file under it. The folder of the destination is shown under the entry.
-   When it ends, the window shows the place of the copied file, or the reason of the failure. The output of `cargo wasm` goes to the terminal that started the preview.
-
-   To copy it from a terminal, use the script.
-
-   ```
-   ./install.sh            # macOS and Linux
-   .\install.ps1           # Windows
-   ```
-
-   The script runs `cargo wasm` and copies the file into `.sss-zine/drawing-functions` in your home folder.
-   Give a subfolder to choose the place in the menu of the app:
-
-   ```
-   ./install.sh shapes/stars
-   ```
-
-   The subfolder is a place under the plugin folder, with `/` between the names.
-   The scripts refuse a name with `..`, `\` or `:`, and a name that starts with `/` or `-`.
-
-   If Windows does not let the script run, start it like this:
-
-   ```
-   powershell -ExecutionPolicy Bypass -File .\install.ps1 shapes/stars
-   ```
-
-   Start sss-zine again. Your drawing function is in the menu that adds a figure.
-
-## What you change, and what you do not
-
-| Place | You | What it is |
-| --- | --- | --- |
-| `src/` | change | Your drawing function. Write all your code here. |
-| `[package]` in `Cargo.toml` | change | The name, the version, the authors and the license of your plugin. |
-| `README.md`, `README.ja.md`, `LICENSE` | change | Write them again for your plugin. |
-| The rest of `Cargo.toml` | do not change | The SDK, the library and the two commands. There are two exceptions. You may add your own dependencies at the marked place. `rev` changes in the way that `docs/rules.md` tells. |
-| `Cargo.lock` | do not change by hand | cargo writes it. Keep it in Git. |
-| `tools/` | do not change | The small programs that `cargo preview` and `cargo wasm` run. |
-| `.cargo/config.toml`, `rust-toolchain.toml` | do not change | The two commands and the Rust version. |
-| `install.sh`, `install.ps1` | do not change | The scripts that copy the plugin file. |
-| `.github/workflows/ci.yml` | do not change | The checks that GitHub runs for your repository. |
-| `docs/rules.md`, `docs/rules.ja.md` | do not change | The rules. Read them. |
-| `AGENTS.md` | may add to | The instructions for a coding agent. You may add your own notes at the end. |
-
-A file that you do not change says so at its top.
-
-## The frame size
-
-In the app, a figure has a frame. The user changes the size of the frame with the handles.
-The app stretches the SVG of your drawing function to the frame. It does not keep the ratio.
-
-The app passes the size of the frame to your drawing function. So you can draw for the frame.
-
-```rust
-impl Draw for Star {
-    // No frame: choose the size and the shape yourself.
-    fn draw(&self) -> Result<String, Invalid> { ... }
-
-    // You may leave this out. The app then stretches the SVG of `draw`.
-    fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> { ... }
-}
-```
-
-- `frame.width()` and `frame.height()` are `f64` numbers from 1 to 16384, in pixels of the sheet. They may have fractions.
-- `frame.aspect_ratio()` is the width divided by the height.
-- An SVG with the size of the frame keeps the width of a line. An SVG with the ratio of the frame keeps a circle round.
-- Every frame size from 1 to 16384 must draw. A frame size must never be the reason of an error.
-
-The app calls your drawing function at these times.
-
-- When the user adds a figure, it calls twice. First `draw`, without a frame. The app makes the frame from this SVG. Then `draw_in_frame` with the size of that frame.
-- When the user changes a value, it calls `draw_in_frame` with the size of the frame.
-- When the user lets go of a resize handle and the size differs, it calls `draw_in_frame` once with the new size.
-
-[docs/rules.md](docs/rules.md) has all the rules of the frame size.
-
-## Work with a coding agent
-
-`AGENTS.md` tells a coding agent how to work in this repository.
-The agent asks you what figure you want to draw and which values the user should change. Then it reads the rules and writes the code. It also writes `README.md` and `README.ja.md` again as the specification of your drawing function: what it draws, the label, the range, the default and the meaning of each field, and how the figure changes with the frame size.
-You look at the result with `cargo preview`.
-
-## The rules
-
-Read [docs/rules.md](docs/rules.md) before you give your plugin to other people.
-It tells what a drawing function must do, what the app refuses, and what the two commands check.
-
-## Taking in updates of the template
-
-The template changes when the API of drawing functions or the rules change.
-The most important part is the `rev` of the SDK in `Cargo.toml`. A plugin that was built with an old SDK may not load in a newer app.
-So take in the updates of the template from time to time.
-
-### Whose file is it
-
-In a merge, a file may have a conflict. This table tells which version to take.
-
-| File | Whose | In a conflict |
-| --- | --- | --- |
-| `docs/rules.md`, `docs/rules.ja.md` | the template's | Take the version of the template. |
-| `AGENTS.md` | the template's | Take the version of the template. Then write your own notes again at its end, if you had some. |
-| `.github/workflows/ci.yml` | the template's | Take the version of the template. |
-| `tools/`, `.cargo/config.toml`, `rust-toolchain.toml` | the template's | Take the version of the template. |
-| `install.sh`, `install.ps1`, `.gitignore` | the template's | Take the version of the template. |
-| `src/` | yours | Keep your version. |
-| `README.md`, `README.ja.md` | yours | Keep your version. |
-| `LICENSE` | yours | Keep your version. |
-| `Cargo.toml` | shared | Edit it by hand. Keep your `[package]` part and your own dependencies at the marked place. Take the rest from the template, with the three `rev` values. |
-| `Cargo.lock` | cargo's | Do not merge it by hand. Take either side, and run `cargo check`. cargo writes it again. |
-
-In a merge, `--theirs` is the template and `--ours` is your repository.
+You need [Rust](https://rustup.rs/), installed with rustup.
 
 ```
-git checkout --theirs <file>    # take the version of the template
-git checkout --ours <file>      # keep your version
-git add <file>
+cargo preview           # open a window that draws the rectangle
+cargo test              # run the tests
+cargo wasm              # build and check dist/df-rectangle.wasm
+./install.sh            # macOS and Linux: copy the plugin file into the app
+.\install.ps1           # Windows: copy the plugin file into the app
 ```
 
-### A repository that started with `git clone`
+Start sss-zine again after you copy the file.
 
-Your repository shares its history with the template. Commit your own changes first.
-
-```
-git fetch template
-git merge template/main
-```
-
-Most files merge by themselves.
-A conflict in `src/lib.rs` or in a README file means that the template changed its sample. Keep your version.
-Resolve the other conflicts by the table. Then run `git add` for each file and `git commit`.
-
-After the merge, run the checks. They are the checks of the CI.
-
-```
-cargo fmt --check
-cargo clippy --all-targets --features preview,wasm -- -D warnings
-cargo test
-cargo build --features preview --bin drawing-function-preview
-cargo wasm
-```
-
-When the build or `cargo wasm` fails after the update, the API changed. Read what changed in [docs/rules.md](docs/rules.md) and fix your drawing function.
-
-### A repository that started with the "Use this template" button
-
-Your repository shares no history with the template. You need these steps once.
-
-```
-git remote add template https://github.com/sosuisen/drawing-function-template.git
-git fetch template
-git merge --allow-unrelated-histories template/main
-```
-
-This first merge reports a conflict in every file that differs on the two sides.
-That is also true for files that only the template changed: Git cannot see who changed them.
-Resolve every conflict by the table, and edit `Cargo.toml` by hand. Then run `git add` for each file and `git commit`, and run the checks above.
-
-From the second time on, the steps of a cloned repository work.
+The rules of a drawing function are in [docs/rules.md](docs/rules.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Change it for your own plugin if you want another license.
+MIT. See [LICENSE](LICENSE).

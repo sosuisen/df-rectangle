@@ -1,231 +1,443 @@
-//! A sample drawing function: a star.
-//!
-//! Change this file into your own drawing function. Write all your code in `src/`.
-//! The rules are in docs/rules.md.
+//! A drawing function that draws a rectangle with a border, a fill and round corners.
 
-use std::f64::consts::TAU;
-use std::fmt::Write;
+mod curve;
+mod line;
+mod noise;
+mod outline;
+mod random;
 
 use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Seed, export};
 
-// The fields of this struct are the fields that the app shows, in this order.
-// `name` and `description` are what a user of the app reads.
-// Raise `plugin_version` when you change the fields or the picture of a
-// plugin that people already use.
+use line::{Line, Width};
+use outline::{Outline, Size};
+use random::Random;
+
+/// A rectangle with a border, a fill and round corners.
 #[derive(Arguments)]
 #[drawing_function(
-    name = "Star",
-    description = "Draws a star. Choose the number of its points.",
+    name = "矩形",
+    description = "矩形を描きます。枠線と塗り、角の丸みを選べます。",
     plugin_version = 1
 )]
-pub struct Star {
-    #[field(label = "Points", min = 3, max = 20, default = 5)]
-    points: i32,
-    #[field(label = "Depth", min = 0.1, max = 0.9, default = 0.5)]
-    depth: f64,
-    #[field(label = "Outline", default = Outline::None)]
-    outline: Outline,
-    #[field(label = "Color", default = "ffcc00ff")]
-    fill: Color,
-    #[field(label = "Wobble", min = 0.0, max = 1.0, default = 0.0)]
+pub struct Rectangle {
+    #[field(label = "角丸", min = 0.0, max = 1.0, default = 0.0)]
+    corner_rounding: f64,
+    #[field(label = "枠線の種類", default = BorderStyle::None)]
+    border_style: BorderStyle,
+    #[field(label = "枠線の太さ", min = 0.5, max = 40.0, default = 2.0)]
+    border_width: f64,
+    #[field(label = "太さのゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
+    width_wobble: f64,
+    #[field(label = "枠線の色", default = "000000ff")]
+    border_color: Color,
+    #[field(label = "塗り", default = FillStyle::Solid)]
+    fill_style: FillStyle,
+    #[field(label = "塗りの色", default = "ffcc00ff")]
+    fill_color: Color,
+    #[field(label = "輪郭のゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
     wobble: f64,
-    #[field(label = "Seed", default = 1)]
+    #[field(label = "シード")]
     seed: Seed,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Choice)]
-enum Outline {
-    #[label("None")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
+enum BorderStyle {
+    #[label("なし")]
     None,
-    #[label("Thin")]
-    Thin,
-    #[label("Thick")]
-    Thick,
+    #[label("通常")]
+    Solid,
+    #[label("破線")]
+    Dashed,
+    #[label("点線")]
+    Dotted,
+    #[label("二重線")]
+    Double,
 }
 
-// The width and the height of the picture when the app gives no frame.
-const SIZE: f64 = 100.;
-// How far a point is from the center, as a part of the width or the height.
-const REACH: f64 = 0.46;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
+enum FillStyle {
+    #[label("なし")]
+    None,
+    #[label("あり")]
+    Solid,
+}
 
-impl Draw for Star {
-    // The app calls `draw` when the figure has no frame yet. Choose the size
-    // of the picture yourself.
+const SIZE_WITHOUT_FRAME: Size = Size {
+    width: 100.,
+    height: 100.,
+};
+const WIDEST_BORDER_PART: f64 = 0.4;
+const NOTHING_TO_DRAW: &str =
+    "枠線の種類と塗りの両方を「なし」にはできません。どちらかを選んでください。";
+
+impl Draw for Rectangle {
     fn draw(&self) -> Result<String, Invalid> {
         self.check()?;
-        Ok(self.svg(SIZE, SIZE))
+        Ok(self.svg(SIZE_WITHOUT_FRAME))
     }
 
-    // The app calls `draw_in_frame` when the figure has a frame. You may
-    // leave it out: the app then stretches the picture of `draw` to the frame.
-    //
-    // This star fills the frame, and its outline keeps its width. The SVG has
-    // the size of the frame, so 1 in the SVG is one pixel of the sheet.
-    // A frame is from 1 to 16384 wide and high. No frame may be a reason to
-    // return an error.
     fn draw_in_frame(&self, frame: Frame) -> Result<String, Invalid> {
         self.check()?;
-        Ok(self.svg(frame.width(), frame.height()))
+        Ok(self.svg(Size {
+            width: frame.width(),
+            height: frame.height(),
+        }))
     }
 }
 
-impl Star {
-    // Return a validation error only for a rule that the fields cannot say,
-    // such as a rule between two fields.
+impl Rectangle {
     fn check(&self) -> Result<(), Invalid> {
-        if self.wobble > 0. && self.points > 12 {
-            return Err(Invalid::field(
-                Self::FIELD.wobble,
-                "A star with more than 12 points cannot wobble.",
-            ));
+        if self.border_style == BorderStyle::None && self.fill_style == FillStyle::None {
+            return Err(Invalid::field(Self::FIELD.border_style, NOTHING_TO_DRAW)
+                .and(Invalid::field(Self::FIELD.fill_style, NOTHING_TO_DRAW)));
         }
         Ok(())
     }
 
-    fn svg(&self, width: f64, height: f64) -> String {
-        // Make every random number from the seed. The same arguments must
-        // always give the same picture.
+    fn svg(&self, size: Size) -> String {
         let mut random = Random::new(self.seed.0);
-        let corners = self.points * 2;
-        let mut path = String::new();
-        for corner in 0..corners {
-            let reach = if corner % 2 == 0 { 1. } else { 1. - self.depth };
-            let wobble = 1. - self.wobble * 0.4 * random.next();
-            let angle = TAU * f64::from(corner) / f64::from(corners);
-            let x = width * (0.5 + REACH * reach * wobble * angle.sin());
-            let y = height * (0.5 - REACH * reach * wobble * angle.cos());
-            let command = if corner == 0 { 'M' } else { 'L' };
-            // Writing to a String never fails.
-            let _ = write!(path, "{command}{x:.2} {y:.2}");
-        }
-        let stroke = match self.outline {
-            Outline::None => String::new(),
-            Outline::Thin => r##" stroke="#000000" stroke-width="1""##.to_owned(),
-            Outline::Thick => r##" stroke="#000000" stroke-width="3""##.to_owned(),
-        };
-        let Color {
-            red,
-            green,
-            blue,
-            opacity,
-        } = self.fill;
-
-        // The root element needs `width`, `height` and `viewBox`.
+        let outline = Outline::new(size, self.corner_rounding, self.wobble, &mut random);
+        let widest = self
+            .border_width
+            .min(size.short_side() * WIDEST_BORDER_PART);
+        let fill = self.fill(&outline, widest);
+        let border = self.border(&outline, widest, &mut random);
+        let Size { width, height } = size;
         format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><path d="{path}Z" fill="#{red:02x}{green:02x}{blue:02x}" fill-opacity="{:.3}" stroke-linejoin="round"{stroke}/></svg>"##,
-            f64::from(opacity) / 255.
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">{fill}{border}</svg>"#
         )
     }
-}
 
-/// Numbers from 0 to 1 that depend only on the seed.
-struct Random(u32);
-
-impl Random {
-    fn new(seed: u32) -> Self {
-        Self(seed)
+    fn fill(&self, outline: &Outline, widest: f64) -> String {
+        let depth = match self.border_style {
+            BorderStyle::None => 0.,
+            _ => widest / 2.,
+        };
+        match self.fill_style {
+            FillStyle::None => String::new(),
+            FillStyle::Solid => shape(&outline.path(depth), self.fill_color),
+        }
     }
 
-    fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9);
-        let mut mixed = self.0;
-        mixed ^= mixed >> 16;
-        mixed = mixed.wrapping_mul(0x85eb_ca6b);
-        mixed ^= mixed >> 13;
-        mixed = mixed.wrapping_mul(0xc2b2_ae35);
-        mixed ^= mixed >> 16;
-        f64::from(mixed) / f64::from(u32::MAX)
+    fn border(&self, outline: &Outline, widest: f64, random: &mut Random) -> String {
+        let mut line = |gap| {
+            let width = Width::new(widest, self.width_wobble, random);
+            Line::new(outline, widest / 2. + gap, width)
+        };
+        let paths = match self.border_style {
+            BorderStyle::None => vec![],
+            BorderStyle::Solid => vec![line(0.).solid()],
+            BorderStyle::Dashed => vec![line(0.).dashes()],
+            BorderStyle::Dotted => vec![line(0.).dots()],
+            BorderStyle::Double => {
+                vec![line(0.).solid(), line(widest * 2.).solid()]
+            }
+        };
+        paths
+            .iter()
+            .map(|path| shape(path, self.border_color))
+            .collect()
     }
 }
 
-// Call `export!` once, with the struct of your drawing function.
-export!(Star);
+fn shape(path: &str, color: Color) -> String {
+    let Color {
+        red,
+        green,
+        blue,
+        opacity,
+    } = color;
+    format!(
+        r##"<path d="{path}" fill="#{red:02x}{green:02x}{blue:02x}" fill-opacity="{:.3}"/>"##,
+        f64::from(opacity) / 255.
+    )
+}
+
+export!(Rectangle);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn star() -> Star {
-        Star {
-            points: 5,
-            depth: 0.5,
-            outline: Outline::None,
-            fill: Color::parse("ffcc00ff").unwrap(),
+    const BORDER_STYLES: [BorderStyle; 5] = [
+        BorderStyle::None,
+        BorderStyle::Solid,
+        BorderStyle::Dashed,
+        BorderStyle::Dotted,
+        BorderStyle::Double,
+    ];
+
+    fn rectangle() -> Rectangle {
+        Rectangle {
+            corner_rounding: 0.,
+            border_style: BorderStyle::Solid,
+            border_width: 2.,
+            width_wobble: 0.,
+            border_color: Color::parse("000000ff").unwrap(),
+            fill_style: FillStyle::Solid,
+            fill_color: Color::parse("ffcc00ff").unwrap(),
             wobble: 0.,
             seed: Seed(1),
         }
     }
 
+    // 枠線の種類ごとに、決まった数の線が描かれる。
     #[test]
-    fn a_star_has_two_corners_for_each_point() {
-        let svg = star().draw().ok().unwrap();
+    fn each_border_style_draws_its_number_of_lines() {
+        for (border_style, lines) in BORDER_STYLES.into_iter().zip([0, 1, 1, 1, 2]) {
+            let svg = Rectangle {
+                border_style,
+                ..rectangle()
+            }
+            .draw()
+            .unwrap();
 
-        assert_eq!(svg.matches('L').count(), 9);
-        assert!(svg.contains(r##"fill="#ffcc00""##));
-    }
-
-    #[test]
-    fn the_same_arguments_give_the_same_picture() {
-        let wobbly = || Star {
-            wobble: 1.,
-            seed: Seed(42),
-            ..star()
-        };
-
-        assert_eq!(wobbly().draw().ok(), wobbly().draw().ok());
-        assert_ne!(wobbly().draw().ok(), star().draw().ok());
-    }
-
-    #[test]
-    fn a_star_with_many_points_cannot_wobble() {
-        let star = Star {
-            points: 13,
-            wobble: 0.5,
-            ..star()
-        };
-
-        assert!(star.draw().is_err());
-    }
-
-    #[test]
-    fn a_star_in_a_frame_has_the_size_of_the_frame() {
-        let frame = Frame::new(300.5, 40.).unwrap();
-
-        let svg = star().draw_in_frame(frame).ok().unwrap();
-
-        assert!(svg.contains(r#"width="300.5" height="40" viewBox="0 0 300.5 40""#));
-    }
-
-    #[test]
-    fn the_outline_keeps_its_width_in_a_wide_frame() {
-        let star = Star {
-            outline: Outline::Thick,
-            ..star()
-        };
-        let frame = Frame::new(2000., 100.).unwrap();
-
-        let svg = star.draw_in_frame(frame).ok().unwrap();
-
-        assert!(svg.contains(r#"stroke-width="3""#));
-    }
-
-    #[test]
-    fn the_smallest_and_the_largest_frames_draw_a_star() {
-        for (width, height) in [(1., 1.), (16384., 1.), (1., 16384.), (16384., 16384.)] {
-            let frame = Frame::new(width, height).unwrap();
-
-            assert!(star().draw_in_frame(frame).is_ok());
+            assert_eq!(svg.matches(r##"fill="#000000""##).count(), lines);
+            assert_eq!(svg.matches("<path").count(), lines + 1);
         }
     }
 
+    // 塗りが「なし」のとき、枠線だけが描かれる。
     #[test]
-    fn the_same_frame_gives_the_same_picture() {
-        let frame = Frame::new(300., 200.).unwrap();
+    fn rectangle_without_fill_draws_only_the_border() {
+        let svg = Rectangle {
+            fill_style: FillStyle::None,
+            ..rectangle()
+        }
+        .draw()
+        .unwrap();
 
+        assert_eq!(svg.matches("<path").count(), 1);
+        assert!(!svg.contains("#ffcc00"));
+    }
+
+    // 枠線と塗りの色と不透明度が、SVGに反映される。
+    #[test]
+    fn colors_and_opacities_appear_in_the_picture() {
+        let svg = Rectangle {
+            border_color: Color::parse("ff000080").unwrap(),
+            fill_color: Color::parse("00ff0000").unwrap(),
+            ..rectangle()
+        }
+        .draw()
+        .unwrap();
+
+        assert!(svg.contains(r##"fill="#ff0000" fill-opacity="0.502""##));
+        assert!(svg.contains(r##"fill="#00ff00" fill-opacity="0.000""##));
+    }
+
+    // 枠線も塗りも「なし」のとき、両方のフィールドの検証エラーになる。
+    #[test]
+    fn rectangle_without_border_and_fill_is_an_error_of_both_fields() {
+        let invalid = Rectangle {
+            border_style: BorderStyle::None,
+            fill_style: FillStyle::None,
+            ..rectangle()
+        }
+        .draw()
+        .unwrap_err();
+
+        let names: Vec<&str> = invalid
+            .errors()
+            .iter()
+            .map(|error| error.name.as_str())
+            .collect();
+        assert_eq!(names, ["border_style", "fill_style"]);
+    }
+
+    // 同じ値からは同じSVGができ、ゆらぎがあるとシードごとに違うSVGになる。
+    #[test]
+    fn same_values_give_the_same_picture_and_another_seed_gives_another() {
+        let wobbly = |seed| {
+            Rectangle {
+                wobble: 1.,
+                seed: Seed(seed),
+                ..rectangle()
+            }
+            .draw()
+            .unwrap()
+        };
+
+        assert_eq!(wobbly(42), wobbly(42));
+        assert_ne!(wobbly(42), wobbly(43));
+    }
+
+    // 太さのゆらぎは、枠線だけを変え、塗りは変えない。
+    #[test]
+    fn width_wobble_changes_the_border_and_not_the_fill() {
+        let shapes = |width_wobble| {
+            let svg = Rectangle {
+                width_wobble,
+                ..rectangle()
+            }
+            .draw()
+            .unwrap();
+            svg.split("<path").map(str::to_owned).collect::<Vec<_>>()
+        };
+        let (plain, wobbly) = (shapes(0.), shapes(1.));
+
+        assert_eq!(plain[1], wobbly[1]);
+        assert_ne!(plain[2], wobbly[2]);
+    }
+
+    // 二重線の2本は、それぞれ別の形に太さがゆらぐ。
+    #[test]
+    fn the_two_lines_of_a_double_border_have_their_own_widths() {
+        let mut random = Random::new(1);
+        let outline = Outline::new(SIZE_WITHOUT_FRAME, 0., 0., &mut random);
+        let mut line = || Line::new(&outline, 1., Width::new(2., 1., &mut random)).solid();
+
+        assert_ne!(line(), line());
+    }
+
+    // 角丸を変えると、塗りと枠線の両方の形が変わる。
+    #[test]
+    fn corner_rounding_changes_both_the_fill_and_the_border() {
+        let shapes = |corner_rounding| {
+            let svg = Rectangle {
+                corner_rounding,
+                ..rectangle()
+            }
+            .draw()
+            .unwrap();
+            svg.split("<path").map(str::to_owned).collect::<Vec<_>>()
+        };
+        let (sharp, round) = (shapes(0.), shapes(0.5));
+
+        assert_ne!(sharp[1], round[1]);
+        assert_ne!(sharp[2], round[2]);
+    }
+
+    // 範囲の端の値をどう組み合わせても、無限大やNaNのない小さなSVGになる。
+    #[test]
+    fn every_mix_of_extreme_values_gives_a_small_finite_picture() {
+        for border_style in BORDER_STYLES {
+            for border_width in [0.5, 16., 40.] {
+                for corner_rounding in [0., 0.01, 0.5, 1.] {
+                    for (wobble, width_wobble) in [(0., 0.), (0., 1.), (1., 0.), (1., 1.)] {
+                        for seed in [0, u32::MAX] {
+                            let svg = Rectangle {
+                                corner_rounding,
+                                border_style,
+                                border_width,
+                                width_wobble,
+                                wobble,
+                                seed: Seed(seed),
+                                ..rectangle()
+                            }
+                            .draw()
+                            .unwrap();
+
+                            assert!(!svg.contains("inf") && !svg.contains("NaN"));
+                            assert!(svg.len() < 100_000);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn in_frame(rectangle: &Rectangle, width: f64, height: f64) -> String {
+        rectangle
+            .draw_in_frame(Frame::new(width, height).unwrap())
+            .unwrap()
+    }
+
+    // 枠があるとき、SVGは枠と同じ大きさになる。小数の大きさでも同じである。
+    #[test]
+    fn picture_in_a_frame_has_the_size_of_the_frame() {
+        let svg = in_frame(&rectangle(), 300.25, 40.);
+
+        assert!(svg.contains(r#"width="300.25" height="40" viewBox="0 0 300.25 40""#));
+    }
+
+    // 枠がないときの絵は、100×100の枠の絵と同じである。
+    #[test]
+    fn picture_without_a_frame_is_the_one_of_a_frame_of_100() {
         assert_eq!(
-            star().draw_in_frame(frame).ok(),
-            star().draw_in_frame(frame).ok()
+            rectangle().draw().unwrap(),
+            in_frame(&rectangle(), 100., 100.)
         );
-        assert_ne!(star().draw_in_frame(frame).ok(), star().draw().ok());
+    }
+
+    // 横長の枠でも大きな枠でも、枠線の太さはどの辺でも指定した値である。
+    #[test]
+    fn border_keeps_its_width_in_every_frame() {
+        let sharp = Rectangle {
+            border_width: 10.,
+            fill_style: FillStyle::None,
+            ..rectangle()
+        };
+        for (width, height) in [(400., 100.), (100., 400.), (2000., 1000.)] {
+            let svg = in_frame(&sharp, width, height);
+
+            assert!(svg.contains(&format!("{:.3} 2.000", width - 2.)));
+            assert!(svg.contains(&format!("{:.3} 12.000", width - 12.)));
+        }
+    }
+
+    // 小さい枠では、枠線は短い辺の4割まで細くなる。
+    #[test]
+    fn border_is_at_most_two_fifths_of_the_short_side() {
+        let wide = |border_width| {
+            let rectangle = Rectangle {
+                border_width,
+                ..rectangle()
+            };
+            in_frame(&rectangle, 200., 10.)
+        };
+
+        assert_eq!(wide(4.), wide(40.));
+        assert_ne!(wide(3.), wide(4.));
+    }
+
+    // 枠線も塗りも「なし」のときは、枠があっても検証エラーになる。
+    #[test]
+    fn rectangle_without_border_and_fill_is_an_error_in_a_frame_too() {
+        let nothing = Rectangle {
+            border_style: BorderStyle::None,
+            fill_style: FillStyle::None,
+            ..rectangle()
+        };
+
+        assert!(
+            nothing
+                .draw_in_frame(Frame::new(300., 200.).unwrap())
+                .is_err()
+        );
+    }
+
+    // どの枠でも、範囲の端の値から、無限大やNaNのない、1MiB未満の、いつも同じSVGになる。
+    #[test]
+    fn every_frame_gives_the_same_small_finite_picture() {
+        for (width, height) in [
+            (1., 1.),
+            (16384., 1.),
+            (1., 16384.),
+            (16384., 16384.),
+            (123.45, 67.89),
+        ] {
+            for border_style in BORDER_STYLES {
+                for border_width in [0.5, 40.] {
+                    for corner_rounding in [0., 0.5, 1.] {
+                        for wobble in [0., 1.] {
+                            let rectangle = Rectangle {
+                                corner_rounding,
+                                border_style,
+                                border_width,
+                                width_wobble: wobble,
+                                wobble,
+                                ..rectangle()
+                            };
+                            let svg = in_frame(&rectangle, width, height);
+
+                            assert!(!svg.contains("inf") && !svg.contains("NaN"));
+                            assert!(svg.len() < 1024 * 1024);
+                            assert_eq!(svg, in_frame(&rectangle, width, height));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
