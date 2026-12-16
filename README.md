@@ -11,9 +11,9 @@ The name in the menu of the app is 「矩形」. The labels are in Japanese.
 
 | Label | Field | Range | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| 角丸 | `corner_rounding` | 0 to 1 | 0 | How round the corners are. With 0, the corners are sharp. With 1, the figure is a circle. |
+| 角丸 | `corner_rounding` | 0 to 1 | 0 | How round the corners are. With 0, the corners are sharp. With 1, the short sides become half circles. In a square frame, the figure is a circle. |
 | 枠線の種類 | `border_style` | `None`, `Solid`, `Dashed`, `Dotted`, `Double` | `None` | The kind of the border. |
-| 枠線の太さ | `border_width` | 0.5 to 40 | 2 | The largest width of the border, in percent of the size of the figure. |
+| 枠線の太さ | `border_width` | 0.5 to 40 | 2 | The largest width of the border, in pixels of the sheet. It is never more than 40% of the short side of the frame. |
 | 太さのゆらぎ | `width_wobble` | 0 to 1 | 0 | How much thinner the border can become. With 0, the width does not change. With 1, the thinnest part is 20% of the width. |
 | 枠線の色 | `border_color` | a color | `000000ff` | The color and the opacity of the border. |
 | 塗り | `fill_style` | `None`, `Solid` | `Solid` | Whether the rectangle has a fill. |
@@ -22,10 +22,19 @@ The name in the menu of the app is 「矩形」. The labels are in Japanese.
 | シード | `seed` | a whole number | a random number | The same seed gives the same wobble. |
 
 - The border and the fill cannot both be `None`. The app then shows an error.
-- A `Double` border has two lines. Each line has the width of the border, and the gap has the same width. Above a width of 16, the inner line turns inside out. A wobble makes this start earlier. This is a part of the look.
+- A `Double` border has two lines. Each line has the width of the border, and the gap has the same width. When the width is more than about a sixth of the short side of the frame, the inner line turns inside out. A wobble makes this start earlier. This is a part of the look.
 - A `Dashed` or a `Dotted` border always has a dash or a dot at each corner.
 
-The app stretches the figure to its frame. In a wide or a tall frame, the round corners become parts of an ellipse. The border stretches in the same way.
+## The size of the frame
+
+The figure is drawn again for the size of its frame.
+
+- **A wide or a tall frame:** The sides get longer. The round corners stay parts of a circle. Their radius comes from the short side.
+- **A large frame:** The border keeps its width. A dashed or a dotted border gets more dashes or dots. There are at most about 4,000 of them. In a larger frame, they are farther apart, and the dashes are longer.
+- **A small frame:** The border becomes thinner when it is more than 40% of the short side.
+- **The wobble:** The sides bend by at most 10% of the short side. The number of waves around the figure is the same in every frame.
+
+A new figure starts with a frame of 100×100. While you drag a handle, the app stretches the figure. It is drawn again when you let go.
 
 ## Build and install
 

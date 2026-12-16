@@ -148,6 +148,7 @@ impl<'a> Line<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::outline::Size;
 
     fn widths(wobble: f64, seed: u32) -> Vec<f64> {
         let width = Width::new(10., wobble, &mut Random::new(seed));
@@ -158,7 +159,11 @@ mod tests {
 
     fn with_line<T>(rounding: f64, widest: f64, wobble: f64, look: impl Fn(&Line) -> T) -> T {
         let mut random = Random::new(42);
-        let outline = Outline::new(rounding, wobble, &mut random);
+        let size = Size {
+            width: 100.,
+            height: 100.,
+        };
+        let outline = Outline::new(size, rounding, wobble, &mut random);
         look(&Line::new(
             &outline,
             widest / 2.,
