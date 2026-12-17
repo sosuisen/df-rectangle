@@ -6,9 +6,9 @@ This document tells what the author of a drawing function must follow.
 Do not change this file in your own repository. It is here for you to read.
 
 The source of these rules is the API document of sss-zine:
-<https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/drawing-function-api.md> (in Japanese).
+<https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/drawing-function-api.md> (in Japanese).
 This document takes from it the rules that matter to an author.
-It was taken from commit `f56a7e4` of sss-zine.
+It was taken from commit `ddee602` of sss-zine.
 When the two differ, the API document is right.
 
 ## Words
@@ -50,7 +50,7 @@ pub struct Star {
     points: i32,
     #[field(label = "Outline", default = Outline::None)]
     outline: Outline,
-    #[field(label = "Color", default = "ffcc00ff")]
+    #[field(label = "Color", default = "ffcc00")]
     fill: Color,
     #[field(label = "Seed")]
     seed: Seed,
@@ -83,11 +83,12 @@ enum Outline {
 | `i32` | a whole number | `min`, `max`, `default` | From `min` to `max`. |
 | `f64` | a number | `min`, `max`, `default` | From `min` to `max`. Never infinite, never NaN. |
 | an enum with `#[derive(Choice)]` | one of a list | `default`, a variant of the enum | One of the variants. Each variant has `#[label("...")]`. |
-| `Color` | a color | `default`, 8 hex digits | Red, green, blue and opacity, two digits each, without `#`. `ff0000ff` is red. `ff000080` is red with half opacity. |
+| `Color` | a color | `default`, 6 hex digits | Red, green and blue, two digits each, without `#`. `ff0000` is red. Capital and small letters mean the same. |
 | `Seed` | a whole number and a button for a random one | `default`, may be left out | Any `u32`. Without a default, the app puts a random value. |
 
 - `min` must not be above `max`. `default` must be from `min` to `max`.
 - A choice needs at least one variant.
+- A color has no opacity. A drawing function that needs opacity takes it in its own number field. The reason is in [ADR 020](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-020-color-without-opacity.md) of sss-zine (in Japanese).
 - The code does not compile when the definition breaks one of these rules.
 
 ### Four things that the compiler does not catch
@@ -127,7 +128,7 @@ impl Draw for Star {
 
 The app passes the frame size to your drawing function.
 With it, you can draw for the shape of the frame. A circle can stay round in a wide frame. A line can keep its width in a large frame.
-The reasons of these rules are in two documents of sss-zine: [ADR 018](https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/adr/adr-018-frame-size-for-drawing-functions.md) and [ADR 019](https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md) (in Japanese).
+The reasons of these rules are in two documents of sss-zine: [ADR 018](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-018-frame-size-for-drawing-functions.md) and [ADR 019](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md) (in Japanese).
 
 `Frame` gives three numbers.
 

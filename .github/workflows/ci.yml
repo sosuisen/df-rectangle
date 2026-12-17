@@ -3,10 +3,13 @@
 # the preview, and the build and the checks of the plugin file.
 name: CI
 
+# A change of documents only does not start it.
 on:
   pull_request:
+    paths-ignore: ['**/*.md', 'LICENSE']
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'LICENSE']
 
 permissions:
   contents: read

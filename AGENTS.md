@@ -6,7 +6,7 @@ You help the developer of this repository to write it.
 
 ## How the repository starts
 
-A new drawing function starts as a clone of the template, not from the "Use this template" button of GitHub and not from a fork.
+A new drawing function starts as a clone of the template, not from a fork.
 A clone shares its history with the template, so later updates of the template merge cleanly.
 
 When the developer asks you to start a new drawing function, give them these steps. `<name>` is the name of the drawing function, and `<url>` is the URL of their new repository.
@@ -46,10 +46,10 @@ When the developer speaks another language than English, ask and answer in that 
 | a count, a whole number | `i32` | with `min`, `max`, `default` |
 | a size, a ratio, an angle | `f64` | with `min`, `max`, `default` |
 | one of a few named kinds | an enum with `#[derive(Choice)]` | one `#[label("...")]` for each variant |
-| a color | `Color` | 8 hex digits: red, green, blue, opacity |
+| a color | `Color` | 6 hex digits: red, green, blue. No opacity |
 | a random look | `Seed` | make all random numbers from it |
 
-There is no text field and no on/off field. For on/off, use a choice with two variants.
+There is no text field, no on/off field and no opacity field. For on/off, use a choice with two variants. For opacity, use a number field of your own.
 
 ## How to draw for the frame
 
@@ -160,7 +160,7 @@ Write these parts, in this order.
    | Label | The label that the user of the app reads. Do not translate it. |
    | Field | The name of the field in the code, in backticks. |
    | Range | For a number: the smallest and the largest value. For a choice: the name of each variant in backticks. In `README.ja.md`, write the label of each variant before its name. For a color: "a color". For a seed: "a whole number". |
-   | Default | The default value. For a choice: the name of the variant. For a color: the 8 hex digits. |
+   | Default | The default value. For a choice: the name of the variant. For a color: the 6 hex digits. |
    | Meaning | What the value changes in the figure, and its unit. One or two short sentences. |
 
 5. **Values that do not work together.** If the function has validation errors, list each one under the table: which values, and the message. Leave this part out when there is none.
@@ -208,23 +208,11 @@ This is the only task in which you change the files of the template. Change them
    git diff HEAD template/main -- docs/rules.md Cargo.toml
    ```
 
-5. Run `git merge-base HEAD template/main`. When it prints a commit, the history is shared. When it prints nothing and fails, the history is not shared: the repository started with the "Use this template" button.
-
 ### 2. Merge
-
-When the history is shared:
 
 ```
 git merge template/main
 ```
-
-When the history is not shared:
-
-```
-git merge --allow-unrelated-histories template/main
-```
-
-The merge without a shared history reports a conflict in every file that differs on the two sides. That is also true for files that only the template changed. It happens once. Later merges are plain.
 
 ### 3. Resolve each conflict
 
