@@ -28,11 +28,11 @@ pub struct Rectangle {
     border_width: f64,
     #[field(label = "太さのゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
     width_wobble: f64,
-    #[field(label = "枠線の色", default = "000000ff")]
+    #[field(label = "枠線の色", default = "000000")]
     border_color: Color,
     #[field(label = "塗り", default = FillStyle::Solid)]
     fill_style: FillStyle,
-    #[field(label = "塗りの色", default = "ffcc00ff")]
+    #[field(label = "塗りの色", default = "ffcc00")]
     fill_color: Color,
     #[field(label = "輪郭のゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
     wobble: f64,
@@ -141,16 +141,8 @@ impl Rectangle {
 }
 
 fn shape(path: &str, color: Color) -> String {
-    let Color {
-        red,
-        green,
-        blue,
-        opacity,
-    } = color;
-    format!(
-        r##"<path d="{path}" fill="#{red:02x}{green:02x}{blue:02x}" fill-opacity="{:.3}"/>"##,
-        f64::from(opacity) / 255.
-    )
+    let color = color.hex();
+    format!(r##"<path d="{path}" fill="#{color}"/>"##)
 }
 
 export!(Rectangle);
@@ -173,9 +165,9 @@ mod tests {
             border_style: BorderStyle::Solid,
             border_width: 2.,
             width_wobble: 0.,
-            border_color: Color::parse("000000ff").unwrap(),
+            border_color: Color::parse("000000").unwrap(),
             fill_style: FillStyle::Solid,
-            fill_color: Color::parse("ffcc00ff").unwrap(),
+            fill_color: Color::parse("ffcc00").unwrap(),
             wobble: 0.,
             seed: Seed(1),
         }
@@ -211,19 +203,19 @@ mod tests {
         assert!(!svg.contains("#ffcc00"));
     }
 
-    // 枠線と塗りの色と不透明度が、SVGに反映される。
+    // 枠線と塗りの色が、SVGに反映される。
     #[test]
-    fn colors_and_opacities_appear_in_the_picture() {
+    fn colors_appear_in_the_picture() {
         let svg = Rectangle {
-            border_color: Color::parse("ff000080").unwrap(),
-            fill_color: Color::parse("00ff0000").unwrap(),
+            border_color: Color::parse("ff0000").unwrap(),
+            fill_color: Color::parse("00ff00").unwrap(),
             ..rectangle()
         }
         .draw()
         .unwrap();
 
-        assert!(svg.contains(r##"fill="#ff0000" fill-opacity="0.502""##));
-        assert!(svg.contains(r##"fill="#00ff00" fill-opacity="0.000""##));
+        assert!(svg.contains(r##"fill="#ff0000""##));
+        assert!(svg.contains(r##"fill="#00ff00""##));
     }
 
     // 枠線も塗りも「なし」のとき、両方のフィールドの検証エラーになる。

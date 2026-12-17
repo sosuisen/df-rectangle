@@ -6,9 +6,9 @@
 自分のリポジトリでは、このファイルを変えないでください。読むための文書です。
 
 決まりの正本は、sss-zineのAPIの文書です。
-<https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/drawing-function-api.md>
+<https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/drawing-function-api.md>
 この文書は、そこから、作者に関わる決まりを取り出したものです。
-sss-zineのコミット`f56a7e4`から取り出しました。
+sss-zineのコミット`ddee602`から取り出しました。
 2つが食い違うときは、APIの文書が正しいです。
 
 ## 言葉
@@ -50,7 +50,7 @@ pub struct Star {
     points: i32,
     #[field(label = "線", default = Outline::None)]
     outline: Outline,
-    #[field(label = "色", default = "ffcc00ff")]
+    #[field(label = "色", default = "ffcc00")]
     fill: Color,
     #[field(label = "ゆらぎ")]
     seed: Seed,
@@ -83,11 +83,12 @@ enum Outline {
 | `i32` | 整数 | `min`、`max`、`default` | `min`から`max`まで。 |
 | `f64` | 小数 | `min`、`max`、`default` | `min`から`max`まで。無限大とNaNは、来ません。 |
 | `#[derive(Choice)]`を付けたenum | 一覧から1つ | `default`。enumのバリアント | バリアントのどれか。バリアントごとに`#[label("...")]`を付けます。 |
-| `Color` | 色 | `default`。16進数の8桁 | 赤、緑、青、不透明度の順に、2桁ずつ。`#`は付けません。`ff0000ff`は赤、`ff000080`は半透明の赤です。 |
+| `Color` | 色 | `default`。16進数の6桁 | 赤、緑、青の順に、2桁ずつ。`#`は付けません。`ff0000`は赤です。大文字と小文字は、区別しません。 |
 | `Seed` | 整数と、ランダムな値を入れるボタン | `default`。省けます | `u32`のすべての値。初期値がないときは、アプリがランダムな値を入れます。 |
 
 - `min`は、`max`以下にします。`default`は、`min`から`max`までにします。
 - 選択には、バリアントが1つ以上要ります。
+- 色は、不透明度を持ちません。不透明度が要る描画関数は、自分の数の欄で受け取ります。理由は、sss-zineの[ADR 020](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-020-color-without-opacity.md)にあります。
 - 定義がこれらの決まりを破ると、コードはコンパイルできません。
 
 ### コンパイルでは止まらない、4つのこと
@@ -127,7 +128,7 @@ impl Draw for Star {
 
 アプリは、描画関数に、枠の大きさを渡します。
 これを使うと、枠の形に合わせて描けます。横長の枠でも、丸を丸のまま描けます。大きな枠でも、線の太さを同じに保てます。
-この決まりの理由は、sss-zineの2つの文書にあります。[ADR 018](https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/adr/adr-018-frame-size-for-drawing-functions.md)と[ADR 019](https://github.com/sosuisen/sss-zine/blob/f56a7e4017d4cea25b4769c23c3a4c7ccf41f817/docs/adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md)です。
+この決まりの理由は、sss-zineの2つの文書にあります。[ADR 018](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-018-frame-size-for-drawing-functions.md)と[ADR 019](https://github.com/sosuisen/sss-zine/blob/ddee6028a28c7d34bf419f5d47aa60b0d0bd5cd1/docs/adr/adr-019-rotation-and-frames-in-hundredths-of-a-pixel.md)です。
 
 `Frame`は、3つの数を返します。
 

@@ -15,9 +15,9 @@ The name in the menu of the app is 「矩形」. The labels are in Japanese.
 | 枠線の種類 | `border_style` | `None`, `Solid`, `Dashed`, `Dotted`, `Double` | `None` | The kind of the border. |
 | 枠線の太さ | `border_width` | 0.5 to 10000 | 2 | The largest width of the border, in pixels of the sheet. It is never more than 40% of the short side of the frame. |
 | 太さのゆらぎ | `width_wobble` | 0 to 1 | 0 | How much thinner the border can become. With 0, the width does not change. With 1, the thinnest part is 20% of the width. |
-| 枠線の色 | `border_color` | a color | `000000ff` | The color and the opacity of the border. |
+| 枠線の色 | `border_color` | a color | `000000` | The color of the border. |
 | 塗り | `fill_style` | `None`, `Solid` | `Solid` | Whether the rectangle has a fill. |
-| 塗りの色 | `fill_color` | a color | `ffcc00ff` | The color and the opacity of the fill. |
+| 塗りの色 | `fill_color` | a color | `ffcc00` | The color of the fill. |
 | 輪郭のゆらぎ | `wobble` | 0 to 1 | 0 | How much the sides bend. With 0, they are straight. |
 | シード | `seed` | a whole number | a random number | The same seed gives the same wobble. |
 
