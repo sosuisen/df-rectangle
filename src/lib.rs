@@ -6,7 +6,7 @@ mod noise;
 mod outline;
 mod random;
 
-use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Seed, export};
+use drawing_function_sdk::{Arguments, Choice, Color, Draw, Frame, Invalid, Message, Seed, export};
 
 use line::{Line, Width};
 use outline::{Outline, Size};
@@ -20,45 +20,65 @@ use random::Random;
     plugin_version = 1
 )]
 pub struct Rectangle {
-    #[field(label = "角丸", min = 0.0, max = 1.0, default = 0.0)]
+    #[field(
+        label(en = "Corner rounding", ja = "角丸"),
+        min = 0.0,
+        max = 1.0,
+        default = 0.0
+    )]
     corner_rounding: f64,
-    #[field(label = "枠線の種類", default = BorderStyle::None)]
+    #[field(label(en = "Border style", ja = "枠線の種類"), default = BorderStyle::None)]
     border_style: BorderStyle,
-    #[field(label = "枠線の太さ", min = 0.5, max = 10000.0, default = 2.0)]
+    #[field(
+        label(en = "Border width", ja = "枠線の太さ"),
+        min = 0.5,
+        max = 10000.0,
+        default = 2.0
+    )]
     border_width: f64,
-    #[field(label = "太さのゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
+    #[field(
+        label(en = "Width wobble", ja = "太さのゆらぎ"),
+        min = 0.0,
+        max = 1.0,
+        default = 0.0
+    )]
     width_wobble: f64,
-    #[field(label = "枠線の色", default = "000000")]
+    #[field(label(en = "Border color", ja = "枠線の色"), default = "000000")]
     border_color: Color,
-    #[field(label = "塗り", default = FillStyle::Solid)]
+    #[field(label(en = "Fill", ja = "塗り"), default = FillStyle::Solid)]
     fill_style: FillStyle,
-    #[field(label = "塗りの色", default = "ffcc00")]
+    #[field(label(en = "Fill color", ja = "塗りの色"), default = "ffcc00")]
     fill_color: Color,
-    #[field(label = "輪郭のゆらぎ", min = 0.0, max = 1.0, default = 0.0)]
+    #[field(
+        label(en = "Outline wobble", ja = "輪郭のゆらぎ"),
+        min = 0.0,
+        max = 1.0,
+        default = 0.0
+    )]
     wobble: f64,
-    #[field(label = "シード")]
+    #[field(label(en = "Seed", ja = "シード"))]
     seed: Seed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
 enum BorderStyle {
-    #[label("なし")]
+    #[label(en = "None", ja = "なし")]
     None,
-    #[label("通常")]
+    #[label(en = "Solid", ja = "通常")]
     Solid,
-    #[label("破線")]
+    #[label(en = "Dashed", ja = "破線")]
     Dashed,
-    #[label("点線")]
+    #[label(en = "Dotted", ja = "点線")]
     Dotted,
-    #[label("二重線")]
+    #[label(en = "Double", ja = "二重線")]
     Double,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Choice)]
 enum FillStyle {
-    #[label("なし")]
+    #[label(en = "None", ja = "なし")]
     None,
-    #[label("あり")]
+    #[label(en = "Filled", ja = "あり")]
     Solid,
 }
 
@@ -67,8 +87,11 @@ const SIZE_WITHOUT_FRAME: Size = Size {
     height: 100.,
 };
 const WIDEST_BORDER_PART: f64 = 0.4;
-const NOTHING_TO_DRAW: &str =
-    "枠線の種類と塗りの両方を「なし」にはできません。どちらかを選んでください。";
+fn nothing_to_draw() -> Message {
+    Message::new()
+        .en("The border style and the fill cannot both be None. Choose one of them.")
+        .ja("枠線の種類と塗りの両方を「なし」にはできません。どちらかを選んでください。")
+}
 
 impl Draw for Rectangle {
     fn draw(&self) -> Result<String, Invalid> {
@@ -88,8 +111,8 @@ impl Draw for Rectangle {
 impl Rectangle {
     fn check(&self) -> Result<(), Invalid> {
         if self.border_style == BorderStyle::None && self.fill_style == FillStyle::None {
-            return Err(Invalid::field(Self::FIELD.border_style, NOTHING_TO_DRAW)
-                .and(Invalid::field(Self::FIELD.fill_style, NOTHING_TO_DRAW)));
+            return Err(Invalid::field(Self::FIELD.border_style, nothing_to_draw())
+                .and(Invalid::field(Self::FIELD.fill_style, nothing_to_draw())));
         }
         Ok(())
     }
