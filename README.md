@@ -5,8 +5,6 @@
 A **drawing function** for [sss-zine](https://github.com/sosuisen/sss-zine).
 It draws one rectangle. You choose the border, the fill and how round the corners are. The shape and the border can wobble, like a drawing by hand.
 
-The name in the menu of the app is 「矩形」.
-
 ## Fields
 
 | Label | Field | Range | Default | Meaning |
