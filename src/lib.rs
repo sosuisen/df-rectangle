@@ -15,8 +15,11 @@ use random::Random;
 /// A rectangle with a border, a fill and round corners.
 #[derive(Arguments)]
 #[drawing_function(
-    name = "矩形",
-    description = "矩形を描きます。枠線と塗り、角の丸みを選べます。",
+    name(en = "Rectangle", ja = "矩形"),
+    description(
+        en = "Draws a rectangle. Choose the border, the fill and the corner rounding.",
+        ja = "矩形を描きます。枠線と塗り、角の丸みを選べます。"
+    ),
     plugin_version = 1
 )]
 pub struct Rectangle {
