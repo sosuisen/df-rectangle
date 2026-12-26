@@ -41,7 +41,7 @@ rustupで入れた[Rust](https://rustup.rs/)が要ります。
 ```
 cargo preview           # 矩形を描く窓を開く
 cargo test              # テストを実行する
-cargo wasm              # dist/df-rectangle.wasmを作り、確かめる
+cargo wasm              # dist/sosuisen.df-rectangle.wasmを作り、確かめる
 ./install.sh            # macOSとLinux: プラグインのファイルをアプリへ写す
 .\install.ps1           # Windows: プラグインのファイルをアプリへ写す
 ```

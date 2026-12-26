@@ -15,6 +15,7 @@ use random::Random;
 /// A rectangle with a border, a fill and round corners.
 #[derive(Arguments)]
 #[drawing_function(
+    namespace = "sosuisen",
     name(en = "Rectangle", ja = "矩形"),
     description(
         en = "Draws a rectangle. Choose the border, the fill and the corner rounding.",
